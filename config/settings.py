@@ -192,6 +192,9 @@ SUPER_ADMIN_EMAIL = os.getenv('SUPER_ADMIN_EMAIL', 'saurabh@gmail.com')
 # SUPER_ADMIN_PASSWORD = os.getenv('SUPER_ADMIN_PASSWORD')
 SUPER_ADMIN_PASSWORD = os.getenv('SUPER_ADMIN_PASSWORD')
 
+# Google OAuth / Identity Services
+GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True

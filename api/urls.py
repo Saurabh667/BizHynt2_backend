@@ -2,7 +2,7 @@ from django.urls import path, re_path
 
 from api.views.health_views import HealthCheckView
 from api.views.auth_views import (
-    LoginView, RegisterView, MeView, UserListView,
+    LoginView, GoogleAuthView, RegisterView, MeView, UserListView,
     DeactivationImpactView, UserActiveToggleView
 )
 from api.views.admin_views import (
@@ -44,6 +44,8 @@ urlpatterns = [
 
     # Auth
     path('auth/login', LoginView.as_view(), name='auth_login'),
+    path('auth/google/', GoogleAuthView.as_view(), name='auth_google'),
+    path('auth/google', GoogleAuthView.as_view(), name='auth_google_noslash'),
     path('auth/register', RegisterView.as_view(), name='auth_register'),
     path('auth/me', MeView.as_view(), name='auth_me'),
     path('auth/users', UserListView.as_view(), name='auth_users'),

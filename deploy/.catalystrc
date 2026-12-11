@@ -1,0 +1,36 @@
+{
+  "defaults": {
+    "project": 1,
+    "env": 1
+  },
+  "actives": {
+    "project": 1,
+    "env": 1
+  },
+  "projects": [
+    {
+      "idx": 1,
+      "id": "74724000000013075",
+      "name": "BizHynt2",
+      "domain": {
+        "id": "50047761220",
+        "name": "bizhynt2-60096707793.development"
+      },
+      "timezone": "Asia/Kolkata",
+      "env": [
+        {
+          "idx": 1,
+          "id": "60096707793",
+          "name": "Development",
+          "type": 3
+        },
+        {
+          "idx": 2,
+          "id": "50048389259",
+          "name": "Production",
+          "type": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+# BizHunt Backend 🚀
+
+**Django REST API for BizHunt — a B2B lead and sales management platform.**
+
+The backend powers authentication, lead management, teams, follow-ups, customer conversion, analytics, imports, and file storage.
+
+## 🧰 Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| Python 3.12 · Django 5.2 | Backend |
+| Django REST Framework | REST APIs |
+| MySQL 8 | Database |
+| PyJWT · Bcrypt | Token authentication and password hashing |
+| OpenPyXL | Excel imports |
+| Boto3 · AWS S3 | Cloud file storage |
+
+## ✨ Main Modules
+
+| Module | What it does |
+|---|---|
+| 🔐 Authentication | Login, JWT tokens, user roles and permissions |
+| 🎯 Leads | Create, search, filter, assign and track leads |
+| 👥 Teams & Domains | Organize sales teams by industry and distribute leads |
+| 📅 Follow-ups | Schedule email, WhatsApp and call reminders |
+| 🤝 Customers | Convert successful leads into customer accounts |
+| 📥 Imports & Integrations | Import leads from Excel, CSV and external JSON APIs |
+| 📊 Analytics | Provide sales, pipeline and conversion statistics |
+| ☁️ File Management | Manage files and folders using AWS S3 |
+| 🧾 Audit Logs | Track important user and data changes |
+
+## 🔄 Lead Lifecycle
+
+```mermaid
+flowchart LR
+    A[Import Lead] --> B[Assign to Team]
+    B --> C[Contact & Follow-up]
+    C --> D[Negotiation]
+    D --> E{Outcome}
+    E -->|Won| F[Customer Account]
+    E -->|Lost| G[Lost Reason]
+```
+
+## 👤 Access Roles
+
+| Role | Permissions |
+|---|---|
+| `super_admin` | Platform-wide administration |
+| `admin` | Team, user and lead management |
+| `lead_user` | Work on assigned leads and follow-ups |
+
+API permissions are enforced on the backend.
+
+## ⚙️ Setup
+
+**Requirements:** Python 3.12 and MySQL 8.
+
+```bash
+# Open backend directory
+cd backend
+
+# Create virtual environment
+python -m venv venv
+
+# Windows PowerShell
+.\venv\Scripts\Activate.ps1
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Apply database migrations
+python manage.py migrate
+
+# Start development server
+python manage.py runserver
+```
+
+Configure your database and required Django environment variables before running the server. Add AWS S3 settings if you use cloud file storage.
+
+## 🔑 Configuration
+
+Keep secrets in a local `.env` file or environment variables. Typical configuration includes:
+
+- Django secret key and allowed hosts
+- MySQL database connection
+- JWT settings
+- CORS allowed origins
+- AWS credentials, region and bucket (if S3 is enabled)
+- External lead-import security key (if integrations are enabled)
+
+**Never commit `.env`, passwords, API keys or cloud credentials.**
+
+## 🧪 API Health & QA Snapshot
+
+According to the backend test report dated **8 November 2026**:
+
+| Result | Count |
+|---|---:|
+| Test scenarios | 105 |
+| Passed | 99 |
+| Blocked by AWS S3 configuration | 6 |
+| Unexpected failures reported | 0 |
+
+The blocked file-storage tests require the configured S3 bucket to exist. Two other items were listed as open recommendations: upload-size limits and pagination for audit logs. This snapshot is not a substitute for running tests against your current environment.
+
+## 📡 API
+
+The API is organized under `/api/`. Main groups include:
+
+`/api/auth/` · `/api/leads/` · `/api/teams/` · `/api/domains/` · `/api/customers/` · `/api/files/` · `/api/integrations/`
+
+Use the project's URL configuration or API documentation for the exact routes and request formats.
+
+---
+
+**BizHunt Backend** · Built with Django REST Framework.

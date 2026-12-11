@@ -5,6 +5,9 @@ class User(models.Model):
     id = models.AutoField(primary_key=True)
     name = models.CharField(max_length=255)
     email = models.CharField(unique=True, max_length=255)
+    google_sub = models.CharField(
+        unique=True, max_length=255, blank=True, null=True, db_column='google_sub'
+    )
     password = models.CharField(max_length=255)
     company_name = models.CharField(max_length=255, default='TechSolutions', db_column='company_name')
     company_description = models.TextField(blank=True, null=True, db_column='company_description')

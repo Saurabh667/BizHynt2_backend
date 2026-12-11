@@ -9,6 +9,15 @@ from api.models import User, Lead, TeamMember, LeadAssignmentHistory, AuditLog
 from api.authentication import generate_token
 from api.permissions import IsAuthenticated, IsAdminUser
 from api.helpers import safe_user, verify_password, hash_password, create_audit_log
+from api.google_auth import (
+    GoogleAccountConflictError,
+    GoogleAccountInactiveError,
+    GoogleAuthConfigError,
+    GoogleAuthTransportError,
+    GoogleTokenValidationError,
+    authenticate_or_register_google_user,
+    verify_google_id_token,
+)
 
 
 class LoginView(APIView):
@@ -40,6 +49,60 @@ class LoginView(APIView):
             'token': token,
             'user': safe_user(user)
         })
+
+
+class GoogleAuthView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        credential = request.data.get('credential') if isinstance(request.data, dict) else None
+        if not isinstance(credential, str) or not credential.strip():
+            return Response(
+                {'success': False, 'message': 'Google credential token is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            claims = verify_google_id_token(credential)
+            user, is_new_user = authenticate_or_register_google_user(claims)
+        except GoogleAuthConfigError as exc:
+            return Response(
+                {'success': False, 'message': str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        except GoogleAuthTransportError as exc:
+            return Response(
+                {'success': False, 'message': str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        except GoogleTokenValidationError as exc:
+            return Response(
+                {'success': False, 'message': str(exc)},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        except GoogleAccountInactiveError as exc:
+            return Response(
+                {'success': False, 'message': str(exc)},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        except GoogleAccountConflictError as exc:
+            return Response(
+                {'success': False, 'message': str(exc)},
+                status=status.HTTP_409_CONFLICT
+            )
+
+        token = generate_token(user.id)
+
+        return Response(
+            {
+                'success': True,
+                'message': 'Account created and signed in with Google.' if is_new_user else 'Login successful.',
+                'token': token,
+                'user': safe_user(user),
+                'isNewUser': is_new_user,
+            },
+            status=status.HTTP_201_CREATED if is_new_user else status.HTTP_200_OK
+        )
 
     
 class RegisterView(APIView):
