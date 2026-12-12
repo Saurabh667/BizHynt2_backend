@@ -9,6 +9,7 @@ from jwt.exceptions import PyJWTError
 
 from api.helpers import create_audit_log, hash_password
 from api.models import User
+from api.services.lead_limits import ensure_user_limit
 
 _GOOGLE_ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
 _GOOGLE_REQUEST = google_requests.Request()
@@ -153,4 +154,5 @@ def authenticate_or_register_google_user(claims: dict) -> tuple[User, bool]:
         action='user_registered_google',
         new_value={'role': user.role, 'email': user.email},
     )
+    ensure_user_limit(user)
     return user, True

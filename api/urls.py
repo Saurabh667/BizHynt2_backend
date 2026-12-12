@@ -10,6 +10,14 @@ from api.views.admin_views import (
     AdminCompanyLeadsView, AdminCompanyLeadDetailView, AdminAllLeadsView,
     AdminAuditLogsView
 )
+from api.views.admin_limit_views import (
+    AdminLeadLimitsListView, AdminLeadLimitDetailView,
+    AdminDefaultLeadLimitView, AdminLeadUsageStatsView
+)
+from api.views.discovery_views import (
+    LeadDiscoverView, LeadDiscoverDetailsView,
+    LeadWeeklyUsageView, LeadSaveDiscoveredView
+)
 from api.views.domain_views import (
     DomainListView, DomainEligibleAssigneesView, DomainDetailView,
     DomainActiveToggleView
@@ -22,7 +30,8 @@ from api.views.lead_views import (
     LeadFollowUpsView, LeadImportView, LeadDetailView,
     LeadEligibleAssigneesView, LeadAssignUnassignedView, LeadTransferView,
     LeadUnassignView, LeadStatusView, LeadLegacyFollowUpView,
-    LeadFollowUpCreateView, LeadFollowUpStatusView, LeadNoteCreateView
+    LeadFollowUpCreateView, LeadFollowUpStatusView, LeadNoteCreateView,
+    LeadEnrichView
 )
 from api.views.customer_views import (
     CustomerListView, CustomerDetailView, CustomerConvertFromLeadView
@@ -60,6 +69,14 @@ urlpatterns = [
     path('admin/companies/<int:id>/leads/<int:lid>', AdminCompanyLeadDetailView.as_view(), name='admin_company_lead_detail'),
     path('admin/leads', AdminAllLeadsView.as_view(), name='admin_leads'),
     path('admin/audit-logs', AdminAuditLogsView.as_view(), name='admin_audit_logs'),
+    path('admin/lead-limits/default/', AdminDefaultLeadLimitView.as_view(), name='admin_lead_limits_default_slash'),
+    path('admin/lead-limits/default', AdminDefaultLeadLimitView.as_view(), name='admin_lead_limits_default'),
+    path('admin/lead-limits/<int:user_id>/', AdminLeadLimitDetailView.as_view(), name='admin_lead_limit_detail_slash'),
+    path('admin/lead-limits/<int:user_id>', AdminLeadLimitDetailView.as_view(), name='admin_lead_limit_detail'),
+    path('admin/lead-limits/', AdminLeadLimitsListView.as_view(), name='admin_lead_limits_slash'),
+    path('admin/lead-limits', AdminLeadLimitsListView.as_view(), name='admin_lead_limits'),
+    path('admin/lead-usage/', AdminLeadUsageStatsView.as_view(), name='admin_lead_usage_slash'),
+    path('admin/lead-usage', AdminLeadUsageStatsView.as_view(), name='admin_lead_usage'),
 
     # Domains
     path('domains', DomainListView.as_view(), name='domains_list'),
@@ -73,6 +90,14 @@ urlpatterns = [
     path('teams/<int:id>/assign', TeamAssignView.as_view(), name='team_assign'),
 
     # Leads
+    path('leads/discover/details/<str:place_id>/', LeadDiscoverDetailsView.as_view(), name='lead_discover_details_slash'),
+    path('leads/discover/details/<str:place_id>', LeadDiscoverDetailsView.as_view(), name='lead_discover_details'),
+    path('leads/discover/', LeadDiscoverView.as_view(), name='lead_discover_slash'),
+    path('leads/discover', LeadDiscoverView.as_view(), name='lead_discover'),
+    path('leads/save/', LeadSaveDiscoveredView.as_view(), name='lead_save_discovered_slash'),
+    path('leads/save', LeadSaveDiscoveredView.as_view(), name='lead_save_discovered'),
+    path('leads/weekly-usage/', LeadWeeklyUsageView.as_view(), name='lead_weekly_usage_slash'),
+    path('leads/weekly-usage', LeadWeeklyUsageView.as_view(), name='lead_weekly_usage'),
     path('leads/follow-ups', LeadFollowUpsView.as_view(), name='lead_follow_ups'),
     path('leads/stats', LeadStatsView.as_view(), name='lead_stats'),
     path('leads/dashboard', LeadDashboardView.as_view(), name='lead_dashboard'),
@@ -80,6 +105,8 @@ urlpatterns = [
     path('leads/import', LeadImportView.as_view(), name='lead_import'),
     path('leads', LeadListView.as_view(), name='leads_list'),
     path('leads/<int:id>', LeadDetailView.as_view(), name='lead_detail'),
+    path('leads/<int:id>/enrich/', LeadEnrichView.as_view(), name='lead_enrich_slash'),
+    path('leads/<int:id>/enrich', LeadEnrichView.as_view(), name='lead_enrich'),
     path('leads/<int:id>/eligible-assignees', LeadEligibleAssigneesView.as_view(), name='lead_eligible_assignees'),
     path('leads/<int:id>/assign/<int:userId>', LeadAssignUnassignedView.as_view(), name='lead_assign_unassigned'),
     path('leads/<int:id>/transfer/<int:userId>', LeadTransferView.as_view(), name='lead_transfer'),

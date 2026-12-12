@@ -9,6 +9,7 @@ from api.models import User, Lead, TeamMember, LeadAssignmentHistory, AuditLog
 from api.authentication import generate_token
 from api.permissions import IsAuthenticated, IsAdminUser
 from api.helpers import safe_user, verify_password, hash_password, create_audit_log
+from api.services.lead_limits import ensure_user_limit
 from api.google_auth import (
     GoogleAccountConflictError,
     GoogleAccountInactiveError,
@@ -149,6 +150,7 @@ class RegisterView(APIView):
             company_description='',
             created_by=actor
         )
+        ensure_user_limit(user)
 
         create_audit_log(
             actor_id=actor.id,

@@ -5,11 +5,14 @@ import openpyxl
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
 
 from api.models import Lead, DomainType, User, TeamMember, LeadAssignmentHistory, Customer, LeadNote, LeadFollowUp
 from api.permissions import IsAuthenticated, IsAdminUser
+from api.services.google_places import GooglePlacesError, get_place_details
+from api.services.lead_enrichment import run_lead_enrichment_for_id
 from api.helpers import (
     LEAD_SUMMARY_SELECT_RELATED,
     create_audit_log,
@@ -29,6 +32,13 @@ def get_view_scope(user):
     if user.role in ['admin', 'super_admin']:
         return Q()
     return Q(assigned_to_id=user.id)
+
+
+def _get_accessible_lead_for_user(lead_id, user):
+    qs = Lead.objects.filter(id=lead_id)
+    if user.role == 'lead_user':
+        qs = qs.filter(Q(assigned_to_id=user.id) | Q(created_by_id=user.id))
+    return qs.first()
 
 
 def check_duplicate_lead(d, exclude_id=None):
@@ -587,7 +597,14 @@ class LeadDetailView(APIView):
         lead = self._accessible_lead(id, request.user)
         if not lead:
             return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
-        return Response({'success': True, 'lead': present_lead(lead)})
+        presented = present_lead(lead)
+        refresh_google = str(request.query_params.get('refreshGoogle', 'true')).lower() != 'false'
+        if refresh_google and getattr(lead, 'google_place_id', None) and getattr(settings, 'GOOGLE_MAPS_API_KEY', '').strip():
+            try:
+                presented['liveGoogleData'] = get_place_details(request.user, lead.google_place_id)
+            except GooglePlacesError:
+                presented['liveGoogleData'] = None
+        return Response({'success': True, 'lead': presented})
 
     def put(self, request, id):
         lead = self._accessible_lead(id, request.user)
@@ -661,7 +678,7 @@ class LeadEligibleAssigneesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, id):
-        lead = Lead.objects.filter(id=id).first()
+        lead = _get_accessible_lead_for_user(id, request.user)
         if not lead:
             return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -768,7 +785,7 @@ class LeadUnassignView(APIView):
     permission_classes = [IsAdminUser]
 
     def patch(self, request, id):
-        lead = Lead.objects.filter(id=id).first()
+        lead = _get_accessible_lead_for_user(id, request.user)
         if not lead:
             return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -854,7 +871,7 @@ class LeadLegacyFollowUpView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, id):
-        lead = Lead.objects.filter(id=id).first()
+        lead = _get_accessible_lead_for_user(id, request.user)
         if not lead:
             return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -884,7 +901,7 @@ class LeadFollowUpCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, id):
-        lead = Lead.objects.filter(id=id).first()
+        lead = _get_accessible_lead_for_user(id, request.user)
         if not lead:
             return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -923,6 +940,9 @@ class LeadFollowUpStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, id, fid):
+        lead = _get_accessible_lead_for_user(id, request.user)
+        if not lead:
+            return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
         follow_up = LeadFollowUp.objects.filter(id=fid, lead_id=id).first()
         if not follow_up:
             return Response({'success': False, 'message': 'Follow-up not found.'}, status=status.HTTP_404_NOT_FOUND)
@@ -932,7 +952,6 @@ class LeadFollowUpStatusView(APIView):
             follow_up.status = new_status
             follow_up.save(update_fields=['status'])
 
-        lead = Lead.objects.get(id=id)
         earliest = LeadFollowUp.objects.filter(lead=lead, status='pending').order_by('due_date').first()
         lead.follow_up_date = earliest.due_date if earliest else None
         lead.save(update_fields=['follow_up_date'])
@@ -945,11 +964,13 @@ class LeadFollowUpStatusView(APIView):
         })
 
     def delete(self, request, id, fid):
+        lead = _get_accessible_lead_for_user(id, request.user)
+        if not lead:
+            return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
         deleted, _ = LeadFollowUp.objects.filter(id=fid, lead_id=id).delete()
         if not deleted:
             return Response({'success': False, 'message': 'Follow-up not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        lead = Lead.objects.get(id=id)
         earliest = LeadFollowUp.objects.filter(lead=lead, status='pending').order_by('due_date').first()
         lead.follow_up_date = earliest.due_date if earliest else None
         lead.save(update_fields=['follow_up_date'])
@@ -966,7 +987,7 @@ class LeadNoteCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, id):
-        lead = Lead.objects.filter(id=id).first()
+        lead = _get_accessible_lead_for_user(id, request.user)
         if not lead:
             return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -988,6 +1009,9 @@ class LeadNoteCreateView(APIView):
         })
 
     def delete(self, request, id, nid):
+        lead = _get_accessible_lead_for_user(id, request.user)
+        if not lead:
+            return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
         deleted, _ = LeadNote.objects.filter(id=nid, lead_id=id).delete()
         if not deleted:
             return Response({'success': False, 'message': 'Note not found.'}, status=status.HTTP_404_NOT_FOUND)
@@ -997,4 +1021,64 @@ class LeadNoteCreateView(APIView):
             'success': True,
             'message': 'Note deleted successfully.',
             'lead': present_lead(lead)
+        })
+
+
+class LeadEnrichView(APIView):
+    """Trigger or retry first-party website enrichment for a saved lead without duplicate crawls."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, id):
+        lead = _get_accessible_lead_for_user(id, request.user)
+        if not lead:
+            return Response({'success': False, 'message': 'Lead not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user.role == 'lead_user' and lead.assigned_to_id != request.user.id:
+            return Response(
+                {'success': False, 'message': 'You can enrich only a lead assigned to you.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not lead.website:
+            return Response(
+                {'success': False, 'message': 'No website URL is associated with this lead.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        force = str(
+            (request.data.get('force') if isinstance(request.data, dict) else None) or ''
+        ).lower() in ('true', '1', 'yes')
+
+        ok, outcome = run_lead_enrichment_for_id(lead.id, force=force)
+        lead_refreshed = get_lead_detail_queryset().get(id=lead.id)
+
+        if outcome == 'already_processing':
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Website enrichment is already in progress.',
+                    'enrichmentStatus': lead_refreshed.enrichment_status,
+                    'lead': present_lead(lead_refreshed),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        if outcome == 'already_completed':
+            return Response({
+                'success': True,
+                'alreadyEnriched': True,
+                'message': 'Website is already enriched.',
+                'lead': present_lead(lead_refreshed),
+            })
+
+        return Response({
+            'success': True,
+            'enriched': ok,
+            'message': (
+                'Website enrichment completed.'
+                if ok
+                else 'Website enrichment finished with warnings (site may be unreachable).'
+            ),
+            'lead': present_lead(lead_refreshed),
         })

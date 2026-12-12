@@ -142,6 +142,10 @@ class Lead(models.Model):
     lost_at = models.DateTimeField(blank=True, null=True, db_column='lost_at')
     lost_reason = models.CharField(max_length=50, blank=True, null=True, db_column='lost_reason')
     imported_from = models.CharField(max_length=255, blank=True, null=True, db_column='imported_from')
+    google_place_id = models.CharField(max_length=255, blank=True, null=True, db_column='google_place_id')
+    enrichment_status = models.CharField(max_length=32, blank=True, null=True, db_column='enrichment_status')
+    enrichment_error = models.CharField(max_length=500, blank=True, null=True, db_column='enrichment_error')
+    enriched_at = models.DateTimeField(blank=True, null=True, db_column='enriched_at')
     image_url = models.TextField(blank=True, null=True, db_column='image_url')
     image_urls = models.JSONField(blank=True, null=True, db_column='image_urls')
     top_comments = models.TextField(blank=True, null=True, db_column='top_comments')
@@ -469,3 +473,126 @@ class SmContract(models.Model):
     class Meta:
         managed = False
         db_table = 'sm_contracts'
+
+
+class LeadLimitSettings(models.Model):
+    """Global default weekly lead allowance configuration managed by Super Admin."""
+
+    id = models.AutoField(primary_key=True)
+    default_weekly_limit = models.PositiveIntegerField(default=15, db_column='default_weekly_limit')
+    updated_by = models.ForeignKey(
+        User,
+        models.SET_NULL,
+        blank=True,
+        null=True,
+        db_column='updated_by_id',
+        related_name='lead_limit_settings_updates',
+    )
+    updated_at = models.DateTimeField(auto_now=True, db_column='updated_at')
+
+    class Meta:
+        managed = True
+        db_table = 'lead_limit_settings'
+
+    def __str__(self):
+        return f"Default Weekly Limit: {self.default_weekly_limit}"
+
+
+class UserLeadLimit(models.Model):
+    """Per-user assigned weekly lead allowance."""
+
+    id = models.AutoField(primary_key=True)
+    user = models.OneToOneField(
+        User,
+        models.CASCADE,
+        db_column='user_id',
+        related_name='lead_limit',
+    )
+    weekly_limit = models.PositiveIntegerField(default=15, db_column='weekly_limit')
+    updated_by = models.ForeignKey(
+        User,
+        models.SET_NULL,
+        blank=True,
+        null=True,
+        db_column='updated_by_id',
+        related_name='user_lead_limit_updates',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_column='created_at')
+    updated_at = models.DateTimeField(auto_now=True, db_column='updated_at')
+
+    class Meta:
+        managed = True
+        db_table = 'user_lead_limits'
+        indexes = [
+            models.Index(fields=['weekly_limit'], name='idx_ull_weekly_limit'),
+        ]
+
+    def __str__(self):
+        return f"User {self.user_id}: {self.weekly_limit}/week"
+
+
+class WeeklyLeadUsage(models.Model):
+    """Tracks weekly unique discovered lead saves per user (Monday 00:00 IST cycles)."""
+
+    id = models.AutoField(primary_key=True)
+    user = models.ForeignKey(
+        User,
+        models.CASCADE,
+        db_column='user_id',
+        related_name='weekly_lead_usages',
+    )
+    week_start_date = models.DateField(db_column='week_start_date')
+    used_count = models.PositiveIntegerField(default=0, db_column='used_count')
+    created_at = models.DateTimeField(auto_now_add=True, db_column='created_at')
+    updated_at = models.DateTimeField(auto_now=True, db_column='updated_at')
+
+    class Meta:
+        managed = True
+        db_table = 'weekly_lead_usage'
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'week_start_date'], name='uq_wlu_user_week'),
+        ]
+        indexes = [
+            models.Index(fields=['week_start_date', 'used_count'], name='idx_wlu_week_used'),
+        ]
+
+    def __str__(self):
+        return f"User {self.user_id} [{self.week_start_date}]: {self.used_count}"
+
+
+class GoogleApiUsageLog(models.Model):
+    """Audit and cost-estimation log for Google Places API (New) calls."""
+
+    id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(
+        User,
+        models.SET_NULL,
+        blank=True,
+        null=True,
+        db_column='user_id',
+        related_name='google_api_logs',
+    )
+    endpoint_type = models.CharField(max_length=32, db_column='endpoint_type')
+    sku_tier = models.CharField(max_length=32, db_column='sku_tier')
+    field_mask = models.TextField(blank=True, null=True, db_column='field_mask')
+    place_id = models.CharField(max_length=255, blank=True, null=True, db_column='place_id')
+    query_summary = models.CharField(max_length=500, blank=True, null=True, db_column='query_summary')
+    results_count = models.PositiveIntegerField(default=0, db_column='results_count')
+    http_status = models.PositiveIntegerField(default=200, db_column='http_status')
+    success = models.BooleanField(default=True, db_column='success')
+    error_message = models.CharField(max_length=500, blank=True, null=True, db_column='error_message')
+    estimated_cost_usd = models.DecimalField(
+        max_digits=10, decimal_places=6, default=0, db_column='estimated_cost_usd'
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_column='created_at')
+
+    class Meta:
+        managed = True
+        db_table = 'google_api_usage_logs'
+        indexes = [
+            models.Index(fields=['created_at'], name='idx_gaul_created_at'),
+            models.Index(fields=['endpoint_type', 'sku_tier'], name='idx_gaul_endpoint_sku'),
+        ]
+
+    def __str__(self):
+        return f"{self.endpoint_type} ({self.sku_tier}) - ${self.estimated_cost_usd}"

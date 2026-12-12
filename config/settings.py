@@ -124,31 +124,28 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # CORS Settings
-# client_urls = os.getenv('CLIENT_URL', 'https://bizhynt.vercel.app/').split(',')
-client_urls = os.getenv('CLIENT_URL','http://localhost:5173').split(',')
-# CORS_ALLOWED_ORIGINS = [u.strip().rstrip('/') for u in client_urls if u.strip()]
-# CORS_ALLOW_ALL_ORIGINS = False  # Allows smooth development across ports
-# CORS_ALLOW_CREDENTIALS = True
-# CORS_ALLOW_HEADERS = [
-#     'accept',
-#     'accept-encoding',
-#     'authorization',
-#     'content-type',
-#     'dnt',
-#     'origin',
-#     'user-agent',
-#     'x-csrftoken',
-#     'x-requested-with',
-#     'x-import-key',
-# ]
-CORS_ALLOW_ALL_ORIGINS = False
-
-CORS_ALLOWED_ORIGINS = [
+_default_cors_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "https://bizhynt.vercel.app",
-
 ]
+_env_client_urls = [
+    u.strip().rstrip('/')
+    for u in os.getenv('CLIENT_URL', '').split(',')
+    if u.strip()
+]
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(_default_cors_origins + _env_client_urls))
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'bizhynt-default-cache',
+    }
+}
+
+LEAD_DISCOVER_THROTTLE_RATE = os.getenv('LEAD_DISCOVER_THROTTLE_RATE', '60/min')
+LEAD_SAVE_THROTTLE_RATE = os.getenv('LEAD_SAVE_THROTTLE_RATE', '30/min')
 
 # REST Framework Configuration
 REST_FRAMEWORK = {
@@ -158,6 +155,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',
     ],
+    'DEFAULT_THROTTLE_RATES': {
+        'lead_discover': LEAD_DISCOVER_THROTTLE_RATE,
+        'lead_save': LEAD_SAVE_THROTTLE_RATE,
+    },
     'DEFAULT_PARSER_CLASSES': [
         'rest_framework.parsers.JSONParser',
         'rest_framework.parsers.FormParser',
@@ -194,6 +195,10 @@ SUPER_ADMIN_PASSWORD = os.getenv('SUPER_ADMIN_PASSWORD')
 
 # Google OAuth / Identity Services
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+
+# Google Maps Platform Places API (New)
+GOOGLE_MAPS_API_KEY = os.getenv('GOOGLE_MAPS_API_KEY', '').strip()
+ENABLE_ASYNC_ENRICHMENT_THREADS = True
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
